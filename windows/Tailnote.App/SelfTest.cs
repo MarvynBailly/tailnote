@@ -1,4 +1,8 @@
 using System.IO;
+using System.Text.RegularExpressions;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows;
 using System.Windows.Threading;
 using Tailnote.Core;
@@ -101,8 +105,49 @@ internal static class SelfTest
         tv.EnsureVisualLines();
         Check(tv.VisualLinesValid && tv.VisualLines.Count > 5, "editor laid out visual lines");
 
+        await CheckImagePasteAsync(w, vault, Check);
+
         w.Close();
         Console.WriteLine(failures.Count == 0 ? "all self-tests passed" : $"{failures.Count} self-test(s) failed");
         return failures.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>Ctrl+V with only an image (a screenshot) or only an image file on the clipboard.</summary>
+    private static async Task CheckImagePasteAsync(MainWindow w, Vault vault, Action<bool, string> check)
+    {
+        var saved = Clipboard.GetDataObject();
+        try
+        {
+            var pixels = new byte[4 * 4 * 4];
+            Array.Fill(pixels, (byte)0xC0);
+            var bmp = BitmapSource.Create(4, 4, 96, 96, PixelFormats.Bgra32, null, pixels, 16);
+
+            w.NewNote("Inbox");
+            await Idle();
+            var note = w.CurrentNote!;
+            Clipboard.SetImage(bmp);
+            var area = w.Editor.TextArea;
+            check(ApplicationCommands.Paste.CanExecute(null, area), "Paste is enabled with only an image on the clipboard");
+            ApplicationCommands.Paste.Execute(null, area);
+            w.Save();
+            var body = NoteFile.Parse(vault.ReadText(note)).Body;
+            var m = Regex.Match(body, @"!\[\]\(/(_attachments/[^)]+\.png)\)");
+            check(m.Success && vault.FileExists(m.Groups[1].Value), "pasting a screenshot saves a PNG and links it: " + body);
+
+            var file = Path.Combine(Path.GetTempPath(), "tailnote-selftest-paste.png");
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(bmp));
+            using (var fs = File.Create(file)) enc.Save(fs);
+            Clipboard.SetFileDropList(new System.Collections.Specialized.StringCollection { file });
+            check(ApplicationCommands.Paste.CanExecute(null, area), "Paste is enabled with an image file on the clipboard");
+            ApplicationCommands.Paste.Execute(null, area);
+            w.Save();
+            body = NoteFile.Parse(vault.ReadText(note)).Body;
+            check(Regex.Matches(body, @"!\[\]\(/_attachments/").Count == 2, "pasting a copied image file links it: " + body);
+        }
+        finally
+        {
+            if (saved != null) Clipboard.SetDataObject(saved, true);
+        }
     }
 }

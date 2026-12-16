@@ -115,6 +115,7 @@ public partial class MainWindow : Window
         Editor.TextArea.PreviewKeyDown += TextArea_PreviewKeyDown;
         Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => SyncRenderedScroll();
         CommandManager.AddPreviewExecutedHandler(Editor.TextArea, TextArea_PreviewExecuted);
+        CommandManager.AddPreviewCanExecuteHandler(Editor.TextArea, TextArea_PreviewCanExecute);
         Editor.LostKeyboardFocus += (_, _) => Save();
 
         Vault.Changed += paths => Dispatcher.BeginInvoke(() => OnVaultChanged(paths));
@@ -945,6 +946,38 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    /// <summary>
+    /// AvalonEdit enables Paste only when the clipboard holds text, so a screenshot or a copied
+    /// image file would make Ctrl+V do nothing. Enable it for those; TextArea_PreviewExecuted pastes them.
+    /// </summary>
+    private void TextArea_PreviewCanExecute(object sender, CanExecuteRoutedEventArgs e)
+    {
+        if (e.Command != ApplicationCommands.Paste || _current == null || Editor.IsReadOnly) return;
+        try
+        {
+            if (Clipboard.ContainsText()) return;
+            if (Clipboard.ContainsImage() || ClipboardImageFiles().Count > 0)
+            {
+                e.CanExecute = true;
+                e.Handled = true;
+            }
+        }
+        catch (System.Runtime.InteropServices.ExternalException) { }
+    }
+
+    private static List<string> ClipboardImageFiles()
+    {
+        var files = new List<string>();
+        if (!Clipboard.ContainsFileDropList()) return files;
+        foreach (string? f in Clipboard.GetFileDropList())
+        {
+            if (f == null) continue;
+            var ext = Path.GetExtension(f).TrimStart('.').ToLowerInvariant();
+            if (ext is "png" or "jpg" or "jpeg" or "gif" or "webp") files.Add(f);
+        }
+        return files;
+    }
+
     private void TextArea_PreviewExecuted(object sender, ExecutedRoutedEventArgs e)
     {
         if (e.Command != ApplicationCommands.Paste || _current == null) return;
@@ -952,15 +985,11 @@ public partial class MainWindow : Window
         {
             if (Clipboard.ContainsText()) return;
             var links = new List<string>();
-            if (Clipboard.ContainsFileDropList())
+            var files = ClipboardImageFiles();
+            if (files.Count > 0)
             {
-                foreach (string? f in Clipboard.GetFileDropList())
-                {
-                    if (f == null) continue;
-                    var ext = Path.GetExtension(f).TrimStart('.').ToLowerInvariant();
-                    if (ext is "png" or "jpg" or "jpeg" or "gif" or "webp")
-                        links.Add(Vault.SaveAttachment(File.ReadAllBytes(f), ext));
-                }
+                foreach (var f in files)
+                    links.Add(Vault.SaveAttachment(File.ReadAllBytes(f), Path.GetExtension(f).TrimStart('.').ToLowerInvariant()));
             }
             else if (Clipboard.ContainsImage())
             {
