@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="capture"
+        android:shortcutShortLabel="@string/capture_label">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.tailnote.CaptureActivity"
+            android:targetPackage="com.tailnote" />
+    </shortcut>
+</shortcuts>

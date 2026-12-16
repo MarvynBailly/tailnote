@@ -1,0 +1,233 @@
+<Window x:Class="Tailnote.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit"
+        xmlns:local="clr-namespace:Tailnote.App"
+        Title="Tailnote" Width="1280" Height="800" MinWidth="720" MinHeight="420"
+        Background="{StaticResource BgApp}" FontFamily="{StaticResource Sans}" Foreground="{StaticResource Text}"
+        TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True">
+    <Grid x:Name="Root">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="TreeCol" Width="280" MinWidth="190" MaxWidth="520" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" MinWidth="360" />
+            <ColumnDefinition x:Name="HistoryCol" Width="0" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ============================== file tree (C) -->
+        <DockPanel Grid.Column="0" Background="{StaticResource BgApp}">
+            <Grid DockPanel.Dock="Top" Height="52" Margin="16,0,8,0">
+                <TextBlock Text="tailnote" FontFamily="{StaticResource Mono}" FontSize="15" FontWeight="SemiBold"
+                           Foreground="{StaticResource Text}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource IconButton}" ToolTip="Search (Ctrl+K)" Click="SearchButton_Click">
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource IconSearch}" />
+                    </Button>
+                    <Button Style="{StaticResource IconButton}" ToolTip="New folder (Ctrl+Shift+N)" Click="NewFolderButton_Click">
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource IconFolderPlus}" />
+                    </Button>
+                    <Button Style="{StaticResource IconButton}" ToolTip="New note (Ctrl+N)" Click="NewNoteButton_Click">
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource IconNote}" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+            <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Height="42"
+                    Background="{StaticResource BgPane}">
+                <Grid Margin="16,0,8,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" x:Name="SyncBlock" Background="Transparent"
+                                ToolTipService.InitialShowDelay="300">
+                        <Ellipse x:Name="SyncDot" Width="7" Height="7" Fill="{StaticResource Ok}" VerticalAlignment="Center" Margin="0,1,9,0" />
+                        <TextBlock x:Name="SyncText" Text="Not synced yet" FontFamily="{StaticResource Mono}" FontSize="12"
+                                   Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Style="{StaticResource IconButton}" Width="28" Height="28" ToolTip="Sync now" Click="SyncNow_Click">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconSync}" />
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Width="28" Height="28" ToolTip="Settings" Click="Settings_Click">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource IconSettings}" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <ListBox x:Name="Tree" Style="{StaticResource BareList}" Padding="0,2,0,12" AllowDrop="True"
+                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
+                     PreviewMouseLeftButtonDown="Tree_PreviewMouseLeftButtonDown" PreviewMouseMove="Tree_PreviewMouseMove"
+                     MouseLeftButtonUp="Tree_MouseLeftButtonUp" PreviewMouseRightButtonDown="Tree_PreviewMouseRightButtonDown"
+                     KeyDown="Tree_KeyDown" DragOver="Tree_DragOver" Drop="Tree_Drop" DragLeave="Tree_DragLeave"
+                     ContextMenuOpening="Tree_ContextMenuOpening">
+                <ListBox.ContextMenu>
+                    <ContextMenu />
+                </ListBox.ContextMenu>
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:TreeRow}">
+                        <Border Height="28" Padding="{Binding Indent}" Background="Transparent" x:Name="row">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="label" Text="{Binding Label}" FontFamily="{StaticResource Mono}" FontSize="13"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <Ellipse Width="6" Height="6" Fill="{Binding DotBrush}" Visibility="{Binding DotVisibility}"
+                                         VerticalAlignment="Center" Margin="8,1,0,0" />
+                                <Path Data="{StaticResource IconPin}" Visibility="{Binding PinVisibility}" StrokeThickness="2"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                      Opacity="0.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Width="24" Height="24" Margin="4,0,0,0" VerticalAlignment="Center">
+                                    <Path.LayoutTransform>
+                                        <ScaleTransform ScaleX="0.5" ScaleY="0.5" />
+                                    </Path.LayoutTransform>
+                                </Path>
+                            </StackPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsConflict}" Value="True">
+                                <Setter TargetName="label" Property="Foreground" Value="{StaticResource Warn}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                <Setter TargetName="label" Property="Foreground" Value="{StaticResource BgApp}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <GridSplitter Grid.Column="1" Width="1" Background="{StaticResource BorderBrush}" HorizontalAlignment="Center"
+                      VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext" Focusable="False" Margin="0"
+                      DragCompleted="Splitter_DragCompleted" />
+
+        <!-- ============================== editor (B) -->
+        <Grid Grid.Column="2" Background="{StaticResource BgEditor}" x:Name="EditorArea">
+            <DockPanel x:Name="EditorPanel">
+                <Border x:Name="ColorStrip" DockPanel.Dock="Top" Height="4" Background="Transparent" />
+                <Border DockPanel.Dock="Top" Height="48" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                    <DockPanel Margin="20,0,10,0">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border BorderBrush="{StaticResource BorderControl}" BorderThickness="1" CornerRadius="6" Padding="2" Margin="0,0,10,0"
+                                    VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="LiveToggle" Style="{StaticResource SegmentButton}" Content="Live" GroupName="mode"
+                                                 IsChecked="True" Click="ModeToggle_Click" ToolTip="Live preview (Ctrl+E)" />
+                                    <RadioButton x:Name="SplitToggle" Style="{StaticResource SegmentButton}" Content="Split" GroupName="mode"
+                                                 Click="ModeToggle_Click" ToolTip="Markdown and rendered side by side (Ctrl+E)" />
+                                </StackPanel>
+                            </Border>
+                            <Button x:Name="HistoryButton" Style="{StaticResource GhostButton}" Click="HistoryButton_Click" ToolTip="Version history (Ctrl+H)">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource Icon}" Data="{StaticResource IconHistory}" />
+                                    <TextBlock Text="History" Margin="5,0,2,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="MoreButton" Style="{StaticResource IconButton}" Click="MoreButton_Click" ToolTip="More">
+                                <Path Style="{StaticResource Icon}" Data="{StaticResource IconMore}" StrokeThickness="2.6" />
+                            </Button>
+                        </StackPanel>
+                        <TextBlock x:Name="PathBar" FontFamily="{StaticResource Mono}" FontSize="12.5" Foreground="{StaticResource TextMuted}"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </Border>
+                <Border x:Name="ConflictBanner" DockPanel.Dock="Top" Background="{StaticResource WarnBand}" BorderBrush="#5C4A1C"
+                        BorderThickness="0,0,0,1" Visibility="Collapsed" Padding="20,8,12,8">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="ConflictOpenButton" Style="{StaticResource GhostButton}" Foreground="{StaticResource Warn}"
+                                    Click="ConflictOpen_Click" Content="Open" />
+                            <Button x:Name="ConflictDeleteButton" Style="{StaticResource GhostButton}" Foreground="{StaticResource Warn}"
+                                    Click="ConflictDelete_Click" Content="Delete this copy" />
+                        </StackPanel>
+                        <TextBlock x:Name="ConflictText" Foreground="{StaticResource Warn}" FontSize="13" VerticalAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
+                <StackPanel DockPanel.Dock="Top" Margin="44,22,44,6">
+                    <TextBox x:Name="TitleBox" Style="{StaticResource BareTextBox}" FontSize="30" FontWeight="Bold"
+                             Foreground="{StaticResource Text}" Margin="-2,0,0,0"
+                             KeyDown="TitleBox_KeyDown" LostKeyboardFocus="TitleBox_LostFocus" />
+                    <WrapPanel x:Name="ChipsPanel" Margin="0,10,0,4" />
+                </StackPanel>
+                <Grid x:Name="ContentGrid">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition x:Name="SplitGapCol" Width="0" />
+                        <ColumnDefinition x:Name="RenderCol" Width="0" />
+                    </Grid.ColumnDefinitions>
+                    <ae:TextEditor x:Name="Editor" Grid.Column="0" Background="{StaticResource BgEditor}" Foreground="{StaticResource TextBody}"
+                                   FontFamily="{StaticResource Sans}" FontSize="15" WordWrap="True" ShowLineNumbers="False"
+                                   HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Padding="44,6,40,0" />
+                    <Border Grid.Column="1" Background="{StaticResource BorderBrush}" Width="1" HorizontalAlignment="Left" />
+                    <FlowDocumentScrollViewer x:Name="Rendered" Grid.Column="2" Background="{StaticResource BgEditor}"
+                                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                              IsToolBarVisible="False" Padding="28,6,32,0" Focusable="False" Visibility="Collapsed"
+                                              SizeChanged="Rendered_SizeChanged" />
+                </Grid>
+            </DockPanel>
+            <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                <TextBlock Text="No note open" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Text}" HorizontalAlignment="Center" />
+                <TextBlock FontFamily="{StaticResource Mono}" FontSize="12.5" Foreground="{StaticResource TextMuted}" Margin="0,10,0,0"
+                           HorizontalAlignment="Center" TextAlignment="Center" LineHeight="22">
+                    <Run Text="Ctrl+P  jump to a note" /><LineBreak /><Run Text="Ctrl+N  new note" /><LineBreak /><Run Text="Ctrl+K  commands" />
+                </TextBlock>
+            </StackPanel>
+        </Grid>
+
+        <!-- ============================== version history -->
+        <Border Grid.Column="3" Background="{StaticResource BgPane}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1,0,0,0"
+                x:Name="HistoryPanel" Visibility="Collapsed">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" Height="48" Margin="16,0,8,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="History" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock x:Name="HistoryCount" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource TextMuted}"
+                                   Margin="10,1,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" Click="HistoryClose_Click" ToolTip="Close (Ctrl+H)">
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource IconClose}" />
+                    </Button>
+                </Grid>
+                <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource BorderBrush}" />
+                <TextBlock x:Name="HistoryMessage" DockPanel.Dock="Top" Margin="16,12" Foreground="{StaticResource TextMuted}" FontSize="13"
+                           TextWrapping="Wrap" Visibility="Collapsed" />
+                <ListBox x:Name="HistoryList" DockPanel.Dock="Top" Style="{StaticResource BareList}" MaxHeight="260" Padding="0,4"
+                         SelectionChanged="HistoryList_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Height="40" Margin="16,0,12,0">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding When}" FontFamily="{StaticResource Mono}" FontSize="12.5" />
+                                    <TextBlock Text="{Binding Who}" FontFamily="{StaticResource Mono}" FontSize="11.5" Opacity="0.65" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding Badge}" FontFamily="{StaticResource Mono}" FontSize="11" Opacity="0.65"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource BorderBrush}" />
+                <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10">
+                    <DockPanel>
+                        <Button x:Name="RestoreButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Click="Restore_Click" IsEnabled="False">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource Icon}" Data="{StaticResource IconRestore}" Stroke="{StaticResource BgApp}" />
+                                <TextBlock Text="Restore" Margin="6,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock x:Name="PreviewLabel" Foreground="{StaticResource TextMuted}" FontFamily="{StaticResource Mono}" FontSize="11.5"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </Border>
+                <FlowDocumentScrollViewer x:Name="HistoryPreview" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          IsToolBarVisible="False" Padding="16,12,16,0" Focusable="False" />
+            </DockPanel>
+        </Border>
+
+        <!-- ============================== overlays -->
+        <Border x:Name="Toast" Grid.ColumnSpan="4" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,24"
+                Visibility="Collapsed" IsHitTestVisible="False">
+            <Grid>
+                <Border Background="#000000" Margin="6,6,-6,-6" />
+                <Border Background="{StaticResource BgPane}" BorderBrush="{StaticResource Text}" BorderThickness="1.5" Padding="14,10" MaxWidth="440">
+                    <TextBlock x:Name="ToastText" FontFamily="{StaticResource Mono}" FontSize="12.5" TextWrapping="Wrap" />
+                </Border>
+            </Grid>
+        </Border>
+        <local:PaletteView x:Name="Palette" Grid.ColumnSpan="4" />
+    </Grid>
+</Window>

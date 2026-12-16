@@ -1,0 +1,19 @@
+# .NET
+windows/**/bin/
+windows/**/obj/
+windows/**/TestResults/
+*.user
+.vs/
+# Android
+android/.gradle/
+android/**/build/
+android/local.properties
+android/keystore/
+android/keystore.properties
+android/.idea/
+*.apk
+*.aab
+# Python
+__pycache__/
+# scratch
+scratch/

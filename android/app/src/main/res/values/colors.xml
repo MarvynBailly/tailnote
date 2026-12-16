@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_app">#111418</color>
+    <color name="bg_pane">#16191E</color>
+    <color name="text">#E6E8EB</color>
+    <color name="accent">#6CB6FF</color>
+</resources>

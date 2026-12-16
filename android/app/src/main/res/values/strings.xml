@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tailnote</string>
+    <string name="capture_label">Quick note</string>
+    <string name="widget_description">Pinned and recent notes, and a button for a quick note</string>
+</resources>
