@@ -107,6 +107,11 @@ internal static class SelfTest
 
         await CheckImagePasteAsync(w, vault, Check);
 
+        // the sidebar offers a downloaded update
+        Check(w.UpdateBar.Visibility != Visibility.Visible, "no update bar by default");
+        w.ShowUpdate(new Version(9, 8, 7), canInstall: true);
+        Check(w.UpdateBar.Visibility == Visibility.Visible && (string)w.UpdateButton.Content == "Restart to update to 9.8.7", "update bar offers the restart");
+
         w.Close();
         Console.WriteLine(failures.Count == 0 ? "all self-tests passed" : $"{failures.Count} self-test(s) failed");
         return failures.Count == 0 ? 0 : 1;

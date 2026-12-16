@@ -43,10 +43,21 @@ public partial class SettingsWindow : Window
         CaptureFolder.Text = s.CaptureFolder;
         StartWithWindows.IsChecked = s.StartWithWindows;
         DataDir.Text = "Data: " + app.Dirs.Root;
+        VersionText.Text = "Version " + app.AppVersion.ToString(3);
         var list = ShortcutList.ToList();
         list.Insert(0, new(s.Hotkey, "Quick capture, from anywhere"));
         Shortcuts.ItemsSource = list;
         if (app.HotkeyError != null) HotkeyHelp.Text = app.HotkeyError;
+    }
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        var button = (System.Windows.Controls.Button)sender;
+        button.IsEnabled = false;
+        VersionText.Text = "Checking…";
+        var said = await _app.CheckForUpdateAsync(manual: true);
+        VersionText.Text = "Version " + _app.AppVersion.ToString(3) + (said != null ? " · " + said : "");
+        button.IsEnabled = true;
     }
 
     private void Hotkey_PreviewKeyDown(object sender, KeyEventArgs e)

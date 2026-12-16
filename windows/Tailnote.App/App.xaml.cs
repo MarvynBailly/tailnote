@@ -1,4 +1,7 @@
-﻿using System.IO;
+﻿using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
@@ -72,6 +75,10 @@ public partial class App : Application
         Log.File = Dirs.LogFile;
         _noSystem = args.Contains("--no-system-integration");
 
+        // After an update the new exe starts while the old one is still closing.
+        if (Arg("--wait-pid") is { } waitPid && int.TryParse(waitPid, out var pid))
+            Updater.WaitForExit(pid, TimeSpan.FromSeconds(30));
+
         // One app per data folder: a second start shows the first one.
         var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Dirs.Root.ToLowerInvariant())))[..16];
         _mutex = new Mutex(true, "Tailnote-" + id, out bool first);
@@ -114,7 +121,119 @@ public partial class App : Application
         // First run: there is no built-in hub, so ask for it.
         if (string.IsNullOrWhiteSpace(Settings.HubUrl) && !args.Contains("--background"))
             Dispatcher.BeginInvoke(new Action(ShowSettings), DispatcherPriority.ApplicationIdle);
-        Log.Write($"started; data {Dirs.Root}; hub {Settings.HubUrl}; device {Settings.DeviceName}");
+        Log.Write($"started {AppVersion.ToString(3)}; data {Dirs.Root}; hub {Settings.HubUrl}; device {Settings.DeviceName}");
+        if (args.Contains("--updated"))
+            Dispatcher.BeginInvoke(() => MainView?.ShowToast($"Updated to Tailnote {AppVersion.ToString(3)}"), DispatcherPriority.ApplicationIdle);
+        StartUpdateChecks(args);
+    }
+
+    // ------------------------------------------------------------ updates
+
+    /// <summary>The release version (0.0.0 in builds from a checkout, which never update).</summary>
+    public Version AppVersion { get; } = typeof(App).Assembly.GetName().Version is { } v
+        ? new Version(v.Major, v.Minor, Math.Max(0, v.Build)) : new Version(0, 0, 0);
+
+    private static string InstallDir => Path.GetDirectoryName(Environment.ProcessPath)!;
+    private static string ExeName => Path.GetFileName(Environment.ProcessPath)!;
+
+    private Updater? _updater;
+    private UpdateInfo? _readyUpdate;
+    private string? _readyDir;
+    private bool _checking;
+    private readonly DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromHours(12) };
+
+    private void StartUpdateChecks(string[] args)
+    {
+        _updater = new Updater(AppVersion, Environment.GetEnvironmentVariable("TAILNOTE_UPDATE_FEED"));
+        try
+        {
+            Updater.CleanUpOldFiles(InstallDir);
+            Updater.CleanUpDownloads(Path.Combine(Dirs.Root, "update"), AppVersion);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Write("update cleanup: " + ex.Message); }
+        if (_updater.IsDevBuild) return;
+        if (args.Contains("--update-now")) { _ = CheckForUpdateAsync(manual: false, installNow: true); return; }
+        _updateTimer.Tick += (_, _) => _ = CheckForUpdateAsync(manual: false);
+        _updateTimer.Start();
+        // The first check waits a little, out of the way of startup and the first sync.
+        var first = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+        first.Tick += (_, _) => { first.Stop(); _ = CheckForUpdateAsync(manual: false); };
+        first.Start();
+    }
+
+    /// <summary>Looks for a newer release and downloads it; the sidebar then offers to restart.</summary>
+    public async Task<string?> CheckForUpdateAsync(bool manual, bool installNow = false)
+    {
+        string? said = null;
+        void Say(string text, bool sticky = false) { said = text; if (manual) MainView?.ShowToast(text, sticky); }
+        if (_updater == null || _checking) return said;
+        if (_updater.IsDevBuild) { Say("This build is from source, so it doesn't update itself."); return said; }
+        if (_readyUpdate != null && !installNow) { Say($"Tailnote {_readyUpdate.Version.ToString(3)} is ready: use the button in the sidebar."); return said; }
+        _checking = true;
+        try
+        {
+            Say("Checking for updates…", sticky: true);
+            var info = await _updater.CheckAsync();
+            if (info == null) { Say($"Tailnote {AppVersion.ToString(3)} is the latest version."); return said; }
+            var v = info.Version.ToString(3);
+            if (!Updater.CanWrite(InstallDir))
+            {
+                _readyUpdate = info;
+                MainView?.ShowUpdate(info.Version, canInstall: false);
+                Say($"Tailnote {v} is out. This folder is read-only, so download it from the releases page.");
+                return said;
+            }
+            Say($"Downloading Tailnote {v}…", sticky: true);
+            _readyDir = await _updater.DownloadAsync(info, Path.Combine(Dirs.Root, "update"), ExeName);
+            _readyUpdate = info;
+            Log.Write($"update {v} downloaded");
+            if (installNow) { InstallUpdate(); return said; }
+            MainView?.ShowUpdate(info.Version, canInstall: true);
+            Say($"Tailnote {v} is ready. Use the button in the sidebar to restart.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException
+                                       or JsonException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Log.Write("update check: " + ex.Message);
+            Say("Couldn't check for updates: " + ex.Message);
+        }
+        finally { _checking = false; }
+        return said;
+    }
+
+    /// <summary>Swaps in the downloaded version and restarts into it.</summary>
+    public void InstallUpdate()
+    {
+        if (_readyUpdate == null) return;
+        if (_readyDir == null)
+        {
+            Process.Start(new ProcessStartInfo(Updater.ReleasesPage) { UseShellExecute = true });
+            return;
+        }
+        MainView?.Save();
+        SaveSettingsNow();
+        try { Updater.Install(_readyDir, InstallDir); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Write("update install: " + ex.Message);
+            MainView?.ShowToast("Couldn't install the update: " + ex.Message);
+            return;
+        }
+        Log.Write($"installed {_readyUpdate.Version.ToString(3)}; restarting");
+
+        var psi = new ProcessStartInfo(Path.Combine(InstallDir, ExeName)) { UseShellExecute = false };
+        var old = Environment.GetCommandLineArgs().Skip(1).ToList();
+        for (int i = 0; i < old.Count; i++)
+        {
+            if (old[i] == "--wait-pid") { i++; continue; }
+            if (old[i] is "--update-now" or "--updated" or "--capture") continue;
+            psi.ArgumentList.Add(old[i]);
+        }
+        psi.ArgumentList.Add("--wait-pid");
+        psi.ArgumentList.Add(Environment.ProcessId.ToString());
+        psi.ArgumentList.Add("--updated");
+        Process.Start(psi);
+        Quit();
     }
 
     private void ListenForSecondInstance()

@@ -1484,6 +1484,7 @@ public partial class MainWindow : Window
         list.Add(Cmd("Import Google Keep…", "", () => _ = ImportKeepAsync()));
         list.Add(Cmd("Settings", "", _app.ShowSettings));
         list.Add(Cmd("Sync now", "", () => { _app.Engine.Wake(); ShowToast("Syncing…"); }));
+        list.Add(Cmd("Check for updates", "", () => _ = _app.CheckForUpdateAsync(manual: true)));
         if (_current != null)
         {
             var cur = _current;
@@ -1530,6 +1531,19 @@ public partial class MainWindow : Window
     private void NewNoteButton_Click(object sender, RoutedEventArgs e) => NewNote();
     private void NewFolderButton_Click(object sender, RoutedEventArgs e) => NewFolderPrompt();
     private void SyncNow_Click(object sender, RoutedEventArgs e) { _app.Engine.Wake(); }
+
+    /// <summary>Shows the bar that offers a downloaded update (or the download page when it can't install here).</summary>
+    public void ShowUpdate(Version version, bool canInstall)
+    {
+        var v = version.ToString(3);
+        UpdateButton.Content = canInstall ? $"Restart to update to {v}" : $"Tailnote {v} is out · Download";
+        UpdateButton.ToolTip = canInstall
+            ? "Installs the new version and reopens Tailnote. Notes and settings are kept."
+            : "Tailnote can't replace its own files in this folder, so this opens the download page.";
+        UpdateBar.Visibility = Visibility.Visible;
+    }
+
+    private void UpdateButton_Click(object sender, RoutedEventArgs e) => _app.InstallUpdate();
     private void Settings_Click(object sender, RoutedEventArgs e) => _app.ShowSettings();
 
     public async Task ImportKeepAsync()

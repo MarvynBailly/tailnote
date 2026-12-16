@@ -10,7 +10,8 @@
     <RootNamespace>Tailnote.App</RootNamespace>
     <AssemblyName>Tailnote.App</AssemblyName>
     <ApplicationIcon>tailnote.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <!-- Releases set this from the tag; 0.0.0 marks a build from source, which never updates itself. -->
+    <Version>0.0.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Product>Tailnote</Product>
   </PropertyGroup>

@@ -50,6 +50,11 @@
                     </StackPanel>
                 </Grid>
             </Border>
+            <Border x:Name="UpdateBar" DockPanel.Dock="Bottom" Visibility="Collapsed" BorderBrush="{StaticResource BorderBrush}"
+                    BorderThickness="0,1,0,0" Background="{StaticResource BgPane}" Padding="12,10">
+                <Button x:Name="UpdateButton" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Stretch"
+                        Click="UpdateButton_Click" Content="Restart to update" />
+            </Border>
             <ListBox x:Name="Tree" Style="{StaticResource BareList}" Padding="0,2,0,12" AllowDrop="True"
                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel"
                      PreviewMouseLeftButtonDown="Tree_PreviewMouseLeftButtonDown" PreviewMouseMove="Tree_PreviewMouseMove"

@@ -26,11 +26,15 @@ Import Google Keep from the WSL command line:
 - **Windows:** download `tailnote-windows-X.Y.Z.zip` from the latest release, unzip it somewhere
   permanent (for example `%LOCALAPPDATA%\Programs\Tailnote`) and run `Tailnote.App.exe`. On first run
   it asks for the hub URL. It starts with Windows and lives in the tray. Self-contained: no .NET install needed.
+  It updates itself: it checks this repo's latest release at start and every 12 hours, downloads a
+  newer one in the background and shows "Restart to update" in the sidebar (Settings and the
+  palette also have "Check for updates"). Notes and settings live in `%LOCALAPPDATA%\Tailnote`
+  and are not touched. The folder must be writable, so not under Program Files.
 
 ## Release
 
 `git tag vX.Y.Z && git push origin vX.Y.Z`. CI builds the signed APK (`tailnote-X.Y.Z.apk`) and the
-Windows zip and publishes them as one release. Tags must only go up: the Android version code comes
+Windows zip and publishes them as one release; installed Windows apps pick the zip up themselves. Tags must only go up: the Android version code comes
 from the tag (0.1.0 -> 100, 1.4.2 -> 10402). The signing keystore is `android/keystore/release.jks`
 (git-ignored) with its credentials in `android/keystore.properties`; repo secrets `KEYSTORE_BASE64`,
 `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` hold the same.
